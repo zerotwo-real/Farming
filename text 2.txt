@@ -1,0 +1,95 @@
+--// Quantum Onyx — Premium auto-loader (key UI removed, personal/educational use) 
+--// If you own a premium key, paste it below. Otherwise a previously saved key is reused.
+
+local PREMIUM_KEY = "" -- optional: hardcode your key here
+
+local STOCK_LOADER_URL = "https://api.luarmor.net/files/v4/loaders/0ae9fe4cf963e3a13d25eed0e2ce5940.lua"
+
+local HttpService = game:GetService("HttpService") 
+local StarterGui = game:GetService("StarterGui")
+
+local FOLDER = "Quantum Onyx Hub" 
+local KEY_FILE = FOLDER .. "/Key.json"
+
+local IsFileFunc    = isfile    or function() return false end 
+local ReadFileFunc = readfile  or function() return "" end 
+local WriteFileFunc= writefile or function() end 
+local MakeFolderFunc = makefolder or function() end 
+local IsFolderFunc = isfolder  or function() return false end
+
+local function SetEnv(name, value) 
+pcall(function() 
+if type(getgenv)  "function" then 
+getgenv()[name] = value 
+end 
+end) 
+pcall(function() 
+if type(_G)  "table" then _G[name] = value end 
+end) 
+pcall(function() 
+if type(shared)  "table" then shared[name] = value end 
+end) 
+end
+
+local function Notify(title, desc, duration) 
+pcall(function() 
+StarterGui:SetCore("SendNotification", { 
+Title = title or "Quantum Onyx", 
+Text = desc or "", 
+Duration = duration or 5, 
+}) 
+end) 
+end
+
+local function NormalizeKey(v) 
+return (tostring(v):gsub("%s+", "")) 
+end
+
+local function SaveKey(key) 
+if not key or key  "" then return end 
+pcall(function() 
+if not IsFolderFunc(FOLDER) then MakeFolderFunc(FOLDER) end 
+WriteFileFunc(KEY_FILE, HttpService:JSONEncode({ key = key })) 
+end) 
+end
+
+local function LoadSavedKey() 
+if IsFolderFunc(FOLDER) and IsFileFunc(KEY_FILE) then 
+local ok, v = pcall(function() 
+return HttpService:JSONDecode(ReadFileFunc(KEY_FILE)) 
+end) 
+if ok and type(v)  "table" and type(v.key)  "string" then 
+local key = NormalizeKey(v.key) 
+if key ~= "" then return key end 
+end 
+end 
+return "" 
+end
+
+--// Always loads the PREMIUM (Luarmor) tier — the free tier is never used. 
+local function LoadPremium() 
+local key = NormalizeKey(PREMIUM_KEY or "") 
+if key == "" then 
+key = LoadSavedKey() 
+end
+
+if key ~= "" then
+	SetEnv("script_key", key)
+	SetEnv("key", key)
+	SaveKey(key)
+	Notify("Quantum Onyx", "Premium key applied — loading...", 4)
+else
+	warn("[Quantum Onyx] No stored key found — Luarmor will handle authentication itself")
+	Notify("Quantum Onyx", "Loading premium script...", 4)
+end
+
+local ok, err = pcall(function()
+	loadstring(game:HttpGet(STOCK_LOADER_URL))()
+end)
+if not ok then
+	warn("[Quantum Onyx] Failed to load premium script: " .. tostring(err))
+	Notify("Quantum Onyx — Error", "Failed to load script. Try re-executing.", 6)
+end
+end
+
+LoadPremium()
